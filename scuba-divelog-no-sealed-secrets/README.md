@@ -16,6 +16,16 @@ Traefik LoadBalancer IP instead of a DNS name.
 helm install scuba . -n <namespace> --create-namespace
 ```
 
+## Access the app
+
+Find the Traefik LoadBalancer external IP:
+
+```
+kubectl get svc -A --selector app.kubernetes.io/name=traefik
+```
+
+Open the `EXTERNAL-IP` in your browser.
+
 ## Uninstall
 
 ```
