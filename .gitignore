@@ -3,3 +3,9 @@
 .internal/
 CLAUDE.md
 scuba-divelog-no-sealed-secrets/miriams-runbook.yaml
+
+# Credenciais e kubeconfigs nunca vão para o repo
+velero/**/*.conf
+credentials-velero
+velero/wlc-b/secret-*.yaml
+*kubeconfig*
