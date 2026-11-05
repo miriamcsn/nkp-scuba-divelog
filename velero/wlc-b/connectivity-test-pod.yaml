@@ -5,9 +5,10 @@ metadata:
   name: wlc-a-objects-test-creds
   namespace: nkp-flux-provisioned-phvwv-jjxpb
 type: Opaque
-data:
-  AWS_ACCESS_KEY_ID: WjBOSlNIOTVCNFdFOTIxUjRZTzU=
-  AWS_SECRET_ACCESS_KEY: U2JpSEhEaGhEaDJieW1GZXlZd2JaYkhwSWVOcDJ4eUpmalRXUGZlRA==
+stringData:
+  # Preencha na hora; nunca versione chaves reais
+  AWS_ACCESS_KEY_ID: <ACCESS_KEY>
+  AWS_SECRET_ACCESS_KEY: <SECRET_KEY>
 ---
 apiVersion: v1
 kind: Pod
