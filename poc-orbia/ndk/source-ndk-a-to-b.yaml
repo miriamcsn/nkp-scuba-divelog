@@ -1,0 +1,66 @@
+# NDK protection for the scuba app: cluster A (source) -> cluster B (target), async, hourly.
+# Apply on cluster A, in this order. Replace <...> first.
+# Confirm the Remote fields on your NDK release with: kubectl explain remote.spec
+apiVersion: dataservices.nutanix.com/v1alpha1
+kind: Remote
+metadata:
+  name: remote-wlb
+spec:
+  clusterName: <CLUSTER_B_NAME>
+  ndkServiceIp: <CLUSTER_B_NDK_INTERCOM_IP>
+  ndkServicePort: 2021
+---
+apiVersion: dataservices.nutanix.com/v1alpha1
+kind: Application
+metadata:
+  name: scuba
+  namespace: scuba
+spec:
+  applicationSelector:
+    resourceLabelSelectors:
+    - labelSelector:
+        matchLabels:
+          app.kubernetes.io/instance: scuba
+  start: true
+  useExistingConfig: false
+---
+apiVersion: dataservices.nutanix.com/v1alpha1
+kind: ReplicationTarget
+metadata:
+  name: repl-to-wlb
+  namespace: scuba
+spec:
+  namespaceName: scuba-backup
+  remoteName: remote-wlb
+---
+apiVersion: scheduler.nutanix.com/v1alpha1
+kind: JobScheduler
+metadata:
+  name: js-scuba
+  namespace: scuba
+spec:
+  interval:
+    minutes: 60
+---
+apiVersion: dataservices.nutanix.com/v1alpha1
+kind: ProtectionPlan
+metadata:
+  name: pp-scuba-a-to-b
+  namespace: scuba
+spec:
+  protectionType: async
+  replicationConfigs:
+  - replicationTargetName: repl-to-wlb
+  retentionPolicy:
+    retentionCount: 3
+  scheduleName: js-scuba
+---
+apiVersion: dataservices.nutanix.com/v1alpha1
+kind: AppProtectionPlan
+metadata:
+  name: appplan-scuba
+  namespace: scuba
+spec:
+  applicationName: scuba
+  protectionPlanNames:
+  - pp-scuba-a-to-b

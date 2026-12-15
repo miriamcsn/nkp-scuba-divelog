@@ -1,0 +1,47 @@
+# Orbia NKP POC - Criterion 3 (GitOps delivery via NKP Project CD)
+#
+# How NKP Project CD uses this folder:
+#   NKP UI > Workspace > Projects > <project> > Continuous Deployment > Add GitOps Source
+#     ID (name):   scuba-divelog            <- MUST match sourceRef.name below
+#     Repository:  <URL of the POC repo>
+#     Branch:      <POC branch>
+#     Path:        ./poc-orbia/gitops
+#   NKP federates a GitRepository named "scuba-divelog" plus a Kustomization into the
+#   project namespace on every cluster of the project. The Kustomization applies the
+#   files in this folder; the HelmRelease below then installs the chart from the same repo.
+#
+# Rules from the NKP 2.19 docs (Project Deployments Troubleshooting):
+#   - only namespace-scoped objects in this folder (no Namespace, ClusterRole, ...)
+#   - HelmRelease/Kustomization must stay in the project namespace (no targetNamespace)
+#
+# Create the project with namespace name "scuba" so the seed script, the NDK
+# selectors (app.kubernetes.io/instance: scuba) and the runbook commands line up.
+#
+# Change to demo during the POC: frontend.replicaCount 2 -> 3, commit, push,
+# watch Flux roll it out; then "git revert" to show rollback.
+apiVersion: helm.toolkit.fluxcd.io/v2
+kind: HelmRelease
+metadata:
+  name: scuba
+spec:
+  interval: 5m
+  releaseName: scuba            # Release.Name = scuba -> scuba-mysql, scuba-frontend, ...
+  chart:
+    spec:
+      chart: ./scuba-divelog-no-sealed-secrets
+      # Revision: rebuild the chart on every new Git commit, not only when the
+      # Chart.yaml version changes, so template edits also reach the cluster.
+      reconcileStrategy: Revision
+      sourceRef:
+        kind: GitRepository
+        name: scuba-divelog
+      interval: 1m
+  install:
+    remediation:
+      retries: 3
+  upgrade:
+    remediation:
+      retries: 3
+  values:
+    frontend:
+      replicaCount: 2

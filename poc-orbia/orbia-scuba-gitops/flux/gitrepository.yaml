@@ -1,0 +1,14 @@
+# Source of the chart and values for the HelmRelease. It lives next to the HelmRelease so
+# both exist in the same cluster and namespace wherever NKP Project CD applies this folder.
+apiVersion: source.toolkit.fluxcd.io/v1
+kind: GitRepository
+metadata:
+  name: scuba-chart
+spec:
+  interval: 1m
+  url: https://github.com/<GH_OWNER>/orbia-scuba-gitops
+  ref:
+    branch: main
+  # Private repo: create the secret in the project namespace and uncomment.
+  # secretRef:
+  #   name: github-read

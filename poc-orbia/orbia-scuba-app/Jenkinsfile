@@ -1,0 +1,85 @@
+// Orbia NKP POC - CI with Jenkins on NKP (simplest version).
+// Each build runs in a short-lived pod on the workload cluster:
+//   1. kaniko builds the backend image; the Dockerfile "tests" stage runs pytest,
+//      so a failing test stops the build and no image is pushed
+//   2. kaniko builds the frontend image
+//   3. the new tag (first 7 chars of the commit) is written to the GitOps repo
+// Jenkins never deploys. NKP Project CD (Flux) deploys from the GitOps repo.
+//
+// Prerequisites in the "jenkins" namespace:
+//   - Secret "ghcr-creds" (docker-registry) for ghcr.io, with a GitHub PAT that has write:packages
+//   - Jenkins credential "github-pat" (username + token) with push rights on the GitOps repo
+pipeline {
+  agent {
+    kubernetes {
+      yaml '''
+apiVersion: v1
+kind: Pod
+spec:
+  containers:
+    - name: kaniko
+      image: ghcr.io/osscontainertools/kaniko:debug
+      command: ["sleep"]
+      args: ["9999999"]
+      volumeMounts:
+        - name: registry-creds
+          mountPath: /kaniko/.docker
+    - name: git
+      image: alpine/git:latest
+      command: ["sleep"]
+      args: ["9999999"]
+  volumes:
+    - name: registry-creds
+      secret:
+        secretName: ghcr-creds
+        items:
+          - key: .dockerconfigjson
+            path: config.json
+'''
+    }
+  }
+
+  options {
+    disableConcurrentBuilds()
+  }
+
+  // Jenkins polls GitHub every ~2 minutes, so it does not need to be reachable from the internet.
+  // Polling starts after the first manual build (Build Now).
+  triggers {
+    pollSCM('H/2 * * * *')
+  }
+
+  environment {
+    REGISTRY    = 'ghcr.io/<GH_OWNER>'
+    GITOPS_REPO = 'github.com/<GH_OWNER>/orbia-scuba-gitops.git'
+  }
+
+  stages {
+    stage('1. Backend: build, test, push') {
+      steps {
+        script { env.TAG = env.GIT_COMMIT.substring(0, 7) }
+        container('kaniko') {
+          sh '/kaniko/executor --context=dir://$WORKSPACE/backend --dockerfile=$WORKSPACE/backend/Dockerfile --destination=$REGISTRY/scuba-backend:$TAG --cleanup'
+        }
+      }
+    }
+
+    stage('2. Frontend: build, push') {
+      steps {
+        container('kaniko') {
+          sh '/kaniko/executor --context=dir://$WORKSPACE/frontend --dockerfile=$WORKSPACE/frontend/Dockerfile --destination=$REGISTRY/scuba-frontend:$TAG --cleanup'
+        }
+      }
+    }
+
+    stage('3. Write the new tag to the GitOps repo') {
+      steps {
+        container('git') {
+          withCredentials([usernamePassword(credentialsId: 'github-pat', usernameVariable: 'GH_U', passwordVariable: 'GH_T')]) {
+            sh 'GITOPS_URL="https://$GH_U:$GH_T@$GITOPS_REPO" CI_NAME=jenkins-ci sh ci/update-gitops.sh "$TAG"'
+          }
+        }
+      }
+    }
+  }
+}

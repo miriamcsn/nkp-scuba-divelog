@@ -1,0 +1,16 @@
+# Helm values for jenkins/jenkins on the Orbia POC workload cluster A.
+# Jenkins opens at https://<traefik-ip-of-cluster-A>/jenkins
+controller:
+  jenkinsUriPrefix: /jenkins
+  ingress:
+    enabled: true
+    ingressClassName: kommander-traefik
+    path: /jenkins
+    annotations:
+      traefik.ingress.kubernetes.io/router.tls: "true"
+      traefik.ingress.kubernetes.io/router.entrypoints: "websecure"
+  additionalPlugins:
+    - credentials-binding
+persistence:
+  storageClass: nutanix-volume
+  size: 8Gi

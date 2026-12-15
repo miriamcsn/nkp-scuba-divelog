@@ -1,0 +1,16 @@
+# Values for the "demo" environment of the Orbia POC.
+# Jenkins writes the image tags on the lines marked "# backend-tag" and
+# "# frontend-tag": keep those comments, the CI script depends on them.
+
+image:
+  registry: ghcr.io/<GH_OWNER>
+
+backend:
+  image:
+    tag: "initial" # backend-tag
+
+frontend:
+  image:
+    tag: "initial" # frontend-tag
+  # GitOps change for the demo: change 2 -> 3, commit, push, watch Flux scale it.
+  replicaCount: 2
